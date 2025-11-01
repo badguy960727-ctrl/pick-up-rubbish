@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SDGs不塑永續-淨灘</title>
+  <style>
+    :root{--header-height:72px}
+    html,body{height:100%;margin:0;font-family: system-ui, -apple-system, 'Noto Sans TC', 'Microsoft JhengHei', Arial;}
+    body{background: linear-gradient(#87CEEB 0%, #cfeef8 40%, #fff6d1 41%, #f6e5b0 100%);overflow:hidden;}
+    header{position:fixed;left:0;top:0;right:0;height:var(--header-height);display:flex;align-items:center;justify-content:space-between;padding:12px 18px;box-sizing:border-box;z-index:10;}
+    .title{font-weight:800;font-size:22px;letter-spacing:1px}
+    .scorebox{text-align:right}
+    .score{font-weight:700}
+    .stage{position:relative;margin-top:var(--header-height);height:calc(100vh - var(--header-height));overflow:hidden}
+    .sea{position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(#cfeef8,#9fdff5);}
+    .sand{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(180deg,#fff6d1,#f6e5b0 60%);}
+    .wave{position:absolute;left:0;right:0;height:20px;top:40%;background:radial-gradient(circle at 50% 0, rgba(255,255,255,0.6), rgba(255,255,255,0) 40%);opacity:0.6}
+    .trash{position:absolute;cursor:pointer;user-select:none;transform-origin:center center;transition:transform .15s linear, opacity .2s}
+    .trash:active{transform:scale(0.95)}
+    .trash img{width:100%;height:100%;object-fit:contain;pointer-events:none;}
+    .size-small{width:36px;height:36px}
+    .size-medium{width:52px;height:52px}
+    .size-large{width:72px;height:72px}
+    .overlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:999;opacity:0;pointer-events:none;transition:opacity .18s}
+    .overlay.show{opacity:1;pointer-events:auto}
+    .dialog{background:white;padding:28px;border-radius:12px;min-width:260px;text-align:center}
+    .dialog h2{margin:0 0 12px;font-size:20px}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;background:#0b7285;color:white;text-decoration:none;font-weight:700;margin-top:8px}
+    .help{position:fixed;left:18px;bottom:12px;font-size:12px;color:#333}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">SDGs不塑永續-淨灘</div>
+    <div class="scorebox">
+      <div class="score">分數：<span id="score">0</span></div>
+      <div>已撿：<span id="collected">0</span> / <span id="total">50</span></div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="sea"></div>
+    <div class="wave"></div>
+    <div class="sand"></div>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <div class="dialog">
+      <h2 id="overlayTitle">任務成功</h2>
+      <p id="overlayMsg">你已清理完所有垃圾！</p>
+      <a class="btn" id="nextBtn">前往下一關</a>
+    </div>
+  </div>
+
+  <div class="help">點擊海灘上的垃圾以撿起。每種垃圾分值不同。</div>
+
+  <script>
+    (function(){
+      const IMAGE_URLS = {
+        bottle:'https://cdn-icons-png.flaticon.com/512/1047/1047716.png',
+        paper:'https://cdn-icons-png.flaticon.com/512/875/875548.png',
+        box:'https://cdn-icons-png.flaticon.com/512/891/891462.png',
+        bag:'https://cdn-icons-png.flaticon.com/512/595/595502.png',
+        styro:'https://cdn-icons-png.flaticon.com/512/3069/3069173.png',
+        cup:'https://cdn-icons-png.flaticon.com/512/4322/4322142.png',
+        other:'https://cdn-icons-png.flaticon.com/512/565/565547.png'
+      };
+
+      const TYPES = [
+        {key:'bottle',size:'medium',points:12},
+        {key:'paper',size:'small',points:6},
+        {key:'box',size:'large',points:22},
+        {key:'bag',size:'medium',points:10},
+        {key:'styro',size:'small',points:5},
+        {key:'cup',size:'medium',points:11},
+        {key:'other',size:null,points:null},
+      ];
+
+      const TOTAL = 50;
+      const stage = document.getElementById('stage');
+      const scoreEl = document.getElementById('score');
+      const collectedEl = document.getElementById('collected');
+      const totalEl = document.getElementById('total');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayMsg = document.getElementById('overlayMsg');
+      const nextBtn = document.getElementById('nextBtn');
+
+      let score = 0, collected = 0;
+      totalEl.textContent = TOTAL;
+
+      function rand(min,max){return Math.random()*(max-min)+min}
+      function pickType(){
+        const w = Math.random();
+        if(w<0.18) return TYPES[0];
+        if(w<0.34) return TYPES[1];
+        if(w<0.52) return TYPES[2];
+        if(w<0.72) return TYPES[3];
+        if(w<0.86) return TYPES[4];
+        if(w<0.98) return TYPES[5];
+        return TYPES[6];
+      }
+
+      function makeTrash(){
+        const t = pickType();
+        let sizeClass = t.size;
+        let points = t.points;
+        if(t.key==='other'){
+          const sizes = ['small','medium','large'];
+          sizeClass = sizes[Math.floor(rand(0,3))];
+          points = sizeClass==='small'?5: sizeClass==='medium'?10:18;
+        }
+
+        const el = document.createElement('div');
+        el.className = 'trash size-' + sizeClass;
+        el.dataset.points = points;
+
+        const img = document.createElement('img');
+        img.src = IMAGE_URLS[t.key];
+        el.appendChild(img);
+
+        const rot = Math.round(rand(-45,45));
+        const left = Math.round(rand(2,94));
+        const top = Math.round(rand(52,86));
+        const scale = (Math.random()*0.35) + 0.9;
+        el.style.left = left + '%';
+        el.style.top = top + '%';
+        el.style.transform = `rotate(${rot}deg) scale(${scale})`;
+        el.style.filter = 'drop-shadow(0 2px 2px rgba(0,0,0,0.15))';
+
+        el.addEventListener('click', function onClick(){
+          score += points;
+          collected++;
+          scoreEl.textContent = score;
+          collectedEl.textContent = collected;
+          el.style.transition = 'transform .25s ease, opacity .25s ease';
+          el.style.transform += ' translateY(-18px) scale(0.6)';
+          el.style.opacity = '0';
+          el.removeEventListener('click', onClick);
+          setTimeout(()=> el.remove(),260);
+          if(collected >= TOTAL){
+            setTimeout(()=> showOverlay(),400);
+          }
+        });
+        stage.appendChild(el);
+      }
+
+      function populate(){
+        document.querySelectorAll('.trash').forEach(n=>n.remove());
+        score=0;collected=0;
+        scoreEl.textContent=score;
+        collectedEl.textContent=collected;
+        for(let i=0;i<TOTAL;i++) makeTrash();
+      }
+
+      function showOverlay(){
+        overlayTitle.textContent='任務成功';
+        overlayMsg.textContent=`恭喜！你清理完所有垃圾，總分 ${score} 分。`;
+        overlay.classList.add('show');
+      }
+
+      nextBtn.addEventListener('click',()=>{overlay.classList.remove('show');populate();});
+      populate();
+      window.addEventListener('resize',()=>{
+        document.querySelectorAll('.trash').forEach(el=>{
+          el.style.left=Math.round(rand(2,94))+'%';
+          el.style.top=Math.round(rand(52,86))+'%';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
